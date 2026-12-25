@@ -5,6 +5,9 @@ POST /api/generate
 
 from http.server import BaseHTTPRequestHandler
 import json
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _lib import (
     check_password, cors_preflight, json_response,
     get_one_school, get_one_snils, get_fio_pair,
