@@ -2,169 +2,255 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Генератор данных</title>
 <style>
 :root {
-  color-scheme: light dark;
-  --bg: #f4f5f8;
-  --panel: #fff;
-  --head: #f7f8fc;
-  --ink: #1f2430;
-  --mute: #697083;
-  --line: #e6e8ef;
-  --blue: #3b63d9;
-  --green: #1a7f37;
-  --red: #c62828;
+  color-scheme: dark;
+  --bg: #0e1117;
+  --card: #1c2129;
+  --card2: #222833;
+  --ink: #e6edf3;
+  --mute: #8b949e;
+  --line: #30363d;
+  --blue: #388bfd;
+  --green: #3fb950;
+  --red: #f85149;
+  --pink: #db61a2;
+  --radius: 14px;
+  --shadow: 0 4px 24px #00000055;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0f1117;
-    --panel: #1a1d27;
-    --head: #222633;
-    --ink: #e8eaef;
-    --mute: #9aa3b5;
-    --line: #2c3140;
-  }
-}
-* { box-sizing: border-box; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { min-height: 100%; }
 body {
-  margin: 0; padding: 1rem;
-  background: var(--bg); color: var(--ink);
-  font: clamp(14px, 13px + .3vw, 17px)/1.5 system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  padding: 1rem;
+  padding-bottom: 6rem;
+  -webkit-font-smoothing: antialiased;
 }
-main {
-  width: 100%; max-width: 52rem; margin: auto;
-  background: var(--panel); border: 1px solid var(--line);
-  border-radius: 12px; padding: 1rem; margin-bottom: 6rem;
-}
-header, footer { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
-h1 { font-size: 1.15rem; margin: 0 auto 0 0; }
-button, input {
-  font: inherit; color: inherit; background: none;
-  border: 1px solid var(--line); border-radius: 8px;
-  padding: .55rem .9rem; cursor: pointer;
-}
-button:hover { background: var(--head); }
-button:disabled { opacity: .35; cursor: default; }
-button.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
-button.primary:hover { filter: brightness(1.08); }
-#status { margin-right: auto; color: var(--mute); font-size: .95em; }
-#rows {
-  display: grid; gap: .75rem;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-  align-items: start; margin-top: .75rem;
-}
-section {
-  border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin: 0;
-}
-h2 {
-  margin: 0; padding: .55rem .75rem; background: var(--head);
-  font-size: .95rem; border-bottom: 1px solid var(--line);
-}
-table { width: 100%; border-collapse: collapse; margin: 0; table-layout: auto; }
-th, td { text-align: left; border: 1px solid var(--line); border-width: 0 1px 1px 0; }
-th {
-  background: var(--head); color: var(--mute); font-weight: 500;
-  padding: .6rem .75rem; width: 7.5rem; white-space: nowrap; vertical-align: top;
-}
-th:last-child, td:last-child { border-right: 0; }
-td { border-width: 0 0 1px; }
-td button {
-  width: 100%; text-align: left; padding: .6rem .75rem;
-  overflow-wrap: anywhere; line-height: 1.45; border: 0; border-radius: 0;
-}
-td button:hover { background: var(--head); color: var(--blue); }
-section tr:last-child > * { border-bottom: 0; }
-.gender-cell { position: relative; }
-.gender-cell .g {
-  position: absolute; right: .4rem; top: 50%; transform: translateY(-50%);
-  font-size: .72em; line-height: 1; padding: .28em .5em; border-radius: 999px;
-  color: #fff; pointer-events: none; opacity: .9;
-}
-.gender-cell .g.m { background: #3b63d9; }
-.gender-cell .g.f { background: #c2477a; }
-.gender-cell button { padding-right: 3.6rem; }
 
-/* Login overlay */
 #login {
-  position: fixed; inset: 0; background: rgba(0,0,0,.55);
-  display: flex; align-items: center; justify-content: center; z-index: 100;
+  position: fixed; inset: 0; z-index: 100;
+  display: grid; place-items: center;
+  background: #0e1117ee; backdrop-filter: blur(8px);
 }
 #login.hidden { display: none; }
 #login .box {
-  background: var(--panel); border: 1px solid var(--line);
-  border-radius: 14px; padding: 1.5rem; width: min(340px, 92vw);
-  display: flex; flex-direction: column; gap: .75rem;
+  width: min(92vw, 320px);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 1.5rem;
+  display: grid; gap: .85rem;
+  box-shadow: var(--shadow);
 }
-#login h2 { margin: 0 0 .25rem; font-size: 1.1rem; }
+#login h2 { font-size: 1.15rem; font-weight: 600; }
 #login input {
-  width: 100%; padding: .7rem .85rem; border-radius: 8px;
-  border: 1px solid var(--line); background: var(--bg);
+  width: 100%; padding: .7rem .9rem;
+  border-radius: 10px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--ink); font: inherit;
 }
-#login .err { color: var(--red); font-size: .9em; min-height: 1.2em; }
+#login input:focus { outline: 2px solid var(--blue); border-color: transparent; }
+#login button {
+  padding: .7rem; border: 0; border-radius: 10px;
+  background: var(--blue); color: #fff; font: inherit; font-weight: 600; cursor: pointer;
+}
+#login button:hover { filter: brightness(1.1); }
+#login .err { color: var(--red); font-size: .88rem; min-height: 1.2em; }
 
-/* FAB + menu */
-#fab {
-  position: fixed; right: 1.25rem; bottom: 1.25rem;
-  width: 56px; height: 56px; border-radius: 50%;
-  background: #93d8da; color: #0b1633; font-size: 1.8rem;
-  box-shadow: 0 4px 14px #0005; border: 0; z-index: 50;
-  transition: transform .2s;
+.wrap { width: 100%; max-width: 720px; margin: 0 auto; }
+
+.top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
 }
+.top h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -.02em; }
+.top .sub { color: var(--mute); font-size: .85rem; margin-top: .15rem; }
+
+.badge {
+  display: inline-flex; align-items: center; gap: .35rem;
+  padding: .3rem .7rem; border-radius: 999px;
+  font-size: .78rem; font-weight: 600; white-space: nowrap;
+  background: #30363d55; color: var(--mute); border: 1px solid var(--line);
+  transition: background .2s, color .2s, border-color .2s;
+}
+.badge.ok { background: #23863633; color: var(--green); border-color: #23863655; }
+.badge.err { background: #f8514922; color: var(--red); border-color: #f8514955; }
+.badge.load { background: #388bfd22; color: var(--blue); border-color: #388bfd55; }
+.badge.copy { background: #a371f722; color: #d2a8ff; border-color: #a371f755; }
+
+.grid {
+  display: grid; gap: .85rem;
+  grid-template-columns: 1fr 1fr;
+}
+@media (max-width: 640px) {
+  .grid { grid-template-columns: 1fr; }
+  body { padding: .65rem; padding-bottom: 6rem; }
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: 0 1px 0 #ffffff08 inset;
+  animation: cardIn .28s ease both;
+}
+.card.wide { grid-column: 1 / -1; }
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.card-head {
+  display: flex; align-items: center; gap: .5rem;
+  padding: .7rem .9rem;
+  background: var(--card2);
+  border-bottom: 1px solid var(--line);
+  font-size: .82rem; font-weight: 600;
+  color: var(--mute); letter-spacing: .02em; text-transform: uppercase;
+}
+.avatar {
+  width: 22px; height: 22px; border-radius: 50%;
+  display: grid; place-items: center;
+  font-size: .7rem; font-weight: 700; color: #fff; flex-shrink: 0;
+}
+.avatar.m { background: var(--blue); }
+.avatar.f { background: var(--pink); }
+.avatar.n { background: #6e7681; }
+
+.rows { display: grid; }
+.row {
+  display: grid;
+  grid-template-columns: minmax(7rem, 38%) 1fr;
+  gap: .5rem;
+  padding: .65rem .9rem;
+  border-bottom: 1px solid var(--line);
+  align-items: start;
+}
+.row:last-child { border-bottom: 0; }
+.row .lab { color: var(--mute); font-size: .82rem; padding-top: .15rem; }
+.row .val {
+  font-weight: 500; word-break: break-word; cursor: pointer;
+  border-radius: 6px; padding: .1rem .25rem; margin: -.1rem -.25rem;
+  transition: background .15s, color .15s;
+}
+.row .val:hover { background: #388bfd22; color: var(--blue); }
+.row .val.empty { color: var(--mute); font-weight: 400; }
+.row .val.flash {
+  background: #388bfd33;
+  color: var(--blue);
+  transition: background .4s, color .4s;
+}
+
+.school-grid {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: .5rem 1.25rem;
+  padding: .75rem .9rem;
+}
+.school-grid .item .lab { color: var(--mute); font-size: .78rem; margin-bottom: .15rem; }
+.school-grid .item .val {
+  font-weight: 500; cursor: pointer; border-radius: 6px;
+  padding: .05rem .2rem; margin: -.05rem -.2rem;
+  transition: background .15s, color .15s;
+}
+.school-grid .item .val:hover { background: #388bfd22; color: var(--blue); }
+.school-grid .item .val.flash { background: #388bfd33; color: var(--blue); transition: background .4s, color .4s; }
+.school-grid .item.span { grid-column: 1 / -1; }
+@media (max-width: 480px) {
+  .school-grid { grid-template-columns: 1fr; }
+  .row { grid-template-columns: 1fr; gap: .2rem; }
+}
+
+.status-bar {
+  margin-top: 1rem;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: .75rem; color: var(--mute); font-size: .85rem; flex-wrap: wrap;
+}
+.footer-note { opacity: .55; font-size: .78rem; }
+
+#fab {
+  position: fixed; right: 1.1rem; bottom: 1.1rem;
+  width: 56px; height: 56px; border-radius: 50%;
+  background: linear-gradient(145deg, #58a6ff, #1f6feb);
+  color: #fff; font-size: 1.7rem; font-weight: 300;
+  border: 0; cursor: pointer; z-index: 50;
+  box-shadow: 0 6px 20px #1f6feb66;
+  transition: transform .2s;
+  display: grid; place-items: center; line-height: 1;
+}
+#fab:hover { transform: scale(1.05); }
 #fab[aria-expanded=true] { transform: rotate(45deg); }
+
 #menu {
-  position: fixed; right: 1.25rem; bottom: 5.75rem;
-  width: 14rem; padding: .4rem; border-radius: 10px;
-  background: var(--panel); color: var(--ink);
-  box-shadow: 0 10px 30px #0003; border: 1px solid var(--line);
-  max-width: calc(100vw - 2.5rem); z-index: 50;
+  position: fixed; right: 1.1rem; bottom: 5.5rem;
+  width: min(15.5rem, calc(100vw - 2.2rem));
+  padding: .35rem;
+  border-radius: 12px;
+  background: var(--card); border: 1px solid var(--line);
+  box-shadow: var(--shadow); z-index: 50;
 }
 #menu[hidden] { display: none; }
 #menu button {
-  display: block; width: 100%; text-align: left;
-  padding: .7rem .8rem; border: 0; border-radius: 7px;
+  display: flex; align-items: center; gap: .65rem;
+  width: 100%; text-align: left;
+  padding: .7rem .8rem; border: 0; border-radius: 8px;
+  background: transparent; color: var(--ink); font: inherit; cursor: pointer;
 }
-#menu button:hover { background: var(--head); }
-
-@media (max-width: 480px) {
-  body { padding: .5rem; }
-  main { padding: .75rem; }
-  table, tbody, tr, th, td { display: block; width: 100%; }
-  th { border: 0; background: none; padding: .55rem .75rem 0; font-size: .85em; width: 100%; }
-  td button { padding-top: .15rem; }
-  .gender-cell button { padding-right: .75rem; }
-  .gender-cell .g { position: static; display: inline-block; transform: none; margin-left: .4rem; }
+#menu button:hover { background: var(--card2); }
+#menu button.primary {
+  background: #1f6feb22;
+  color: #79b8ff;
+  font-weight: 600;
 }
+#menu button.primary:hover { background: #1f6feb33; }
+#menu .sep {
+  height: 1px; background: var(--line);
+  margin: .25rem .5rem;
+}
+#menu .ico { width: 1.15em; text-align: center; opacity: .9; }
 </style>
 </head>
 <body>
 
-<!-- Login -->
 <div id="login">
   <div class="box">
     <h2>Вход</h2>
     <input type="password" id="pwd" placeholder="Пароль" autocomplete="current-password">
-    <button class="primary" id="loginBtn">Войти</button>
+    <button id="loginBtn">Войти</button>
     <div class="err" id="loginErr"></div>
   </div>
 </div>
 
-<main>
-  <header>
-    <h1>Генератор данных</h1>
-  </header>
-  <div id="rows"></div>
-  <footer>
-    <span id="status" role="status">Нажмите «Обновить всё»</span>
-  </footer>
-</main>
+<div class="wrap">
+  <div class="top">
+    <div>
+      <h1>Генератор данных</h1>
+      <div class="sub">Профиль · Информация об ученике</div>
+    </div>
+    <span class="badge" id="badge">Ожидание</span>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="status-bar">
+    <span id="status">Нажмите «Обновить всё»</span>
+    <span class="footer-note">© Data Generator</span>
+  </div>
+</div>
 
 <div id="menu" hidden>
-  <button id="btnGenerate">🔄 Обновить всё</button>
-  <button id="btnContact">📱 Телефон + Email</button>
-  <button id="btnWait">⏳ Ждать коды</button>
-  <button id="btnCopyAll">📋 Копировать всё</button>
+  <button class="primary" id="btnGenerate"><span class="ico">🔄</span> Обновить всё</button>
+  <div class="sep"></div>
+  <button id="btnContact"><span class="ico">📱</span> Телефон + Email</button>
+  <button id="btnWait"><span class="ico">⏳</span> Ждать коды</button>
+  <div class="sep"></div>
+  <button id="btnCopyAll"><span class="ico">📋</span> Копировать всё</button>
 </div>
 <button id="fab" aria-label="Действия" aria-expanded="false" aria-controls="menu">+</button>
 
@@ -181,44 +267,15 @@ let state = {
   sms_code: "—", email_code: "—", email_link: "—",
 };
 
-const fields = [
-  { key: "child_fio",   label: "ФИО ребёнка",    group: "Ребёнок" },
-  { key: "child_pol",   label: "Пол ребёнка",    group: "Ребёнок", hide: true },
-  { key: "child_bd",    label: "ДР ученика",     group: "Ребёнок" },
-  { key: "parent_fio",  label: "ФИО родителя",   group: "Родитель" },
-  { key: "parent_pol",  label: "Пол родителя",   group: "Родитель", hide: true },
-  { key: "parent_bd",   label: "ДР родителя",    group: "Родитель" },
-  { key: "locality",    label: "Город / нас. пункт", group: "Школа" },
-  { key: "grade",       label: "Класс",          group: "Школа" },
-  { key: "school",      label: "Школа",          group: "Школа" },
-  { key: "region",      label: "Регион",         group: "Школа" },
-  { key: "address",     label: "Адрес",          group: "Школа" },
-  { key: "snils",       label: "СНИЛС",          group: "Документы" },
-  { key: "phone",       label: "Телефон",        group: "Связь" },
-  { key: "email",       label: "Email",          group: "Связь" },
-  { key: "activation_id", label: "Activation ID", group: "Связь" },
-  { key: "sms_code",    label: "SMS-код",        group: "Коды" },
-  { key: "email_code",  label: "Email-код",      group: "Коды" },
-  { key: "email_link",  label: "Email-ссылка",   group: "Коды" },
-];
+let statusTimer = null;
 
-const groupsOrder = ["Ребёнок", "Родитель", "Школа", "Документы", "Связь", "Коды"];
-
-function getPass() {
-  return localStorage.getItem(PASS_KEY) || "";
-}
-
-function setPass(p) {
-  localStorage.setItem(PASS_KEY, p);
-}
+function getPass() { return localStorage.getItem(PASS_KEY) || ""; }
+function setPass(p) { localStorage.setItem(PASS_KEY, p); }
 
 async function api(path, body = {}) {
   const res = await fetch(`/api/${path}`, {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Password": getPass(),
-    },
+    headers: { "Content-Type": "application/json", "X-Password": getPass() },
     body: JSON.stringify(body),
   });
   const data = await res.json();
@@ -231,62 +288,137 @@ async function api(path, body = {}) {
   return data;
 }
 
-function setStatus(text, color) {
+/** mode: idle | ok | err | load | wait | copy */
+function setStatus(text, mode) {
   $("status").textContent = text;
-  $("status").style.color = color || "";
+  const b = $("badge");
+  b.className = "badge";
+  clearTimeout(statusTimer);
+
+  const map = {
+    ok:   ["ok",   "Тестовые данные"],
+    err:  ["err",  "Ошибка"],
+    load: ["load", "Получение данных"],
+    wait: ["load", "Ожидание кодов"],
+    copy: ["copy", "Скопировано"],
+    idle: ["",     "Ожидание"],
+  };
+  const [cls, label] = map[mode] || map.idle;
+  if (cls) b.classList.add(cls);
+  b.textContent = label;
+
+  // copy badge returns to previous "ready" state after a moment
+  if (mode === "copy") {
+    statusTimer = setTimeout(() => {
+      const hasData = state.child_fio && state.child_fio !== "—";
+      setStatus(hasData ? "Профиль сгенерирован" : "Нажмите «Обновить всё»", hasData ? "ok" : "idle");
+    }, 1600);
+  }
 }
 
 function copy(text, msg) {
+  if (!text || text === "—") return;
   navigator.clipboard.writeText(text).then(
-    () => setStatus(msg || "Скопировано"),
-    () => setStatus("Не удалось скопировать", "var(--red)")
+    () => setStatus(msg || "Скопировано", "copy"),
+    () => setStatus("Не удалось скопировать", "err")
   );
 }
 
-function genderClass(v) {
-  const s = String(v).toLowerCase();
-  return s.startsWith("м") ? "m" : "f";
+function genderLetter(v) {
+  const s = String(v || "").toLowerCase();
+  if (s.startsWith("м")) return { cls: "m", ch: "М" };
+  if (s.startsWith("ж")) return { cls: "f", ch: "Ж" };
+  return { cls: "n", ch: "?" };
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+
+function maskSnils(s) {
+  if (!s || s === "—") return "—";
+  const digits = String(s).replace(/\D/g, "");
+  if (digits.length < 4) return s;
+  return "••• ••• •• " + digits.slice(-2);
+}
+
+function val(key, display) {
+  const v = state[key];
+  const empty = !v || v === "—";
+  const shown = display !== undefined ? display : (empty ? "—" : v);
+  return `<span class="val${empty ? " empty" : ""}" data-key="${key}">${escapeHtml(shown)}</span>`;
+}
+
+function flashEl(el) {
+  if (!el) return;
+  el.classList.remove("flash");
+  void el.offsetWidth;
+  el.classList.add("flash");
+  setTimeout(() => el.classList.remove("flash"), 450);
 }
 
 function render() {
-  const byGroup = {};
-  fields.forEach(f => {
-    if (f.hide) return;
-    if (!byGroup[f.group]) byGroup[f.group] = [];
-    byGroup[f.group].push(f);
-  });
+  const gc = genderLetter(state.child_pol);
+  const gp = genderLetter(state.parent_pol);
 
-  $("rows").replaceChildren(...groupsOrder.filter(g => byGroup[g]).map(title => {
-    const block = document.createElement("section");
-    const h = Object.assign(document.createElement("h2"), { textContent: title });
-    const table = document.createElement("table");
+  $("grid").innerHTML = `
+    <div class="card">
+      <div class="card-head"><span class="avatar ${gc.cls}">${gc.ch}</span> Ребёнок</div>
+      <div class="rows">
+        <div class="row"><div class="lab">Имя и фамилия</div><div>${val("child_fio")}</div></div>
+        <div class="row"><div class="lab">Дата рождения</div><div>${val("child_bd")}</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><span class="avatar ${gp.cls}">${gp.ch}</span> Родитель</div>
+      <div class="rows">
+        <div class="row"><div class="lab">Имя и фамилия</div><div>${val("parent_fio")}</div></div>
+        <div class="row"><div class="lab">Дата рождения</div><div>${val("parent_bd")}</div></div>
+      </div>
+    </div>
+    <div class="card wide">
+      <div class="card-head">Школа</div>
+      <div class="school-grid">
+        <div class="item"><div class="lab">Город</div>${val("locality")}</div>
+        <div class="item"><div class="lab">Класс</div>${val("grade")}</div>
+        <div class="item span"><div class="lab">Образовательное учреждение</div>${val("school")}</div>
+        <div class="item span"><div class="lab">Регион</div>${val("region")}</div>
+        <div class="item span"><div class="lab">Адрес школы</div>${val("address")}</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head">Документы</div>
+      <div class="rows">
+        <div class="row"><div class="lab">СНИЛС</div><div>${val("snils", maskSnils(state.snils))}</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head">Связь</div>
+      <div class="rows">
+        <div class="row"><div class="lab">Телефон</div><div>${val("phone")}</div></div>
+        <div class="row"><div class="lab">Email</div><div>${val("email")}</div></div>
+        <div class="row"><div class="lab">Activation ID</div><div>${val("activation_id")}</div></div>
+      </div>
+    </div>
+    <div class="card wide">
+      <div class="card-head">Коды подтверждения</div>
+      <div class="rows">
+        <div class="row"><div class="lab">SMS-код</div><div>${val("sms_code")}</div></div>
+        <div class="row"><div class="lab">Email-код</div><div>${val("email_code")}</div></div>
+        <div class="row"><div class="lab">Email-ссылка</div><div>${val("email_link")}</div></div>
+      </div>
+    </div>
+  `;
 
-    byGroup[title].forEach(f => {
-      const tr = table.insertRow();
-      const th = document.createElement("th");
-      th.textContent = f.label;
-      const btn = document.createElement("button");
-      btn.textContent = state[f.key] || "—";
-      btn.onclick = () => copy(String(state[f.key]), "Скопировано: " + f.label);
-
-      const td = tr.insertCell();
-      td.append(btn);
-
-      // badge пола
-      if (f.key === "child_fio" || f.key === "parent_fio") {
-        const polKey = f.key === "child_fio" ? "child_pol" : "parent_pol";
-        td.classList.add("gender-cell");
-        const g = document.createElement("span");
-        g.className = "g " + genderClass(state[polKey]);
-        g.textContent = state[polKey] || "";
-        td.append(g);
-      }
-      tr.prepend(th);
+  $("grid").querySelectorAll(".val[data-key]").forEach(el => {
+    el.addEventListener("click", () => {
+      const key = el.getAttribute("data-key");
+      const text = state[key];
+      if (!text || text === "—") return;
+      flashEl(el);
+      copy(text, "Скопировано: " + key.replace(/_/g, " "));
     });
-
-    block.append(h, table);
-    return block;
-  }));
+  });
 }
 
 function toggleMenu(open) {
@@ -294,11 +426,9 @@ function toggleMenu(open) {
   $("fab").setAttribute("aria-expanded", open);
 }
 
-// --- actions ---
-
 $("btnGenerate").onclick = async () => {
   toggleMenu(false);
-  setStatus("Генерирую данные…", "var(--blue)");
+  setStatus("Генерирую данные…", "load");
   try {
     const d = await api("generate");
     Object.assign(state, {
@@ -306,20 +436,19 @@ $("btnGenerate").onclick = async () => {
       parent_fio: d.parent_fio, parent_pol: d.parent_pol, parent_bd: d.parent_bd,
       locality: d.locality, snils: d.snils, grade: d.grade,
       school: d.school, region: d.region, address: d.address,
-      // сбрасываем связь и коды
       phone: "—", activation_id: "—", email: "—",
       sms_code: "—", email_code: "—", email_link: "—",
     });
     render();
-    setStatus("Готово");
+    setStatus("Профиль сгенерирован", "ok");
   } catch (e) {
-    setStatus("Ошибка: " + e.message, "var(--red)");
+    setStatus("Ошибка: " + e.message, "err");
   }
 };
 
 $("btnContact").onclick = async () => {
   toggleMenu(false);
-  setStatus("Получаю телефон и email…", "var(--blue)");
+  setStatus("Получаю телефон и email…", "load");
   try {
     const d = await api("contact", { mode: "code" });
     state.phone = d.phone;
@@ -329,19 +458,19 @@ $("btnContact").onclick = async () => {
     state.email_code = "—";
     state.email_link = "—";
     render();
-    setStatus(`Телефон: ${d.phone}`);
+    setStatus("Телефон и email получены", "ok");
   } catch (e) {
-    setStatus("Ошибка: " + e.message, "var(--red)");
+    setStatus("Ошибка: " + e.message, "err");
   }
 };
 
 $("btnWait").onclick = async () => {
   toggleMenu(false);
   if (state.activation_id === "—" && state.email === "—") {
-    setStatus("Сначала получите телефон + email", "var(--red)");
+    setStatus("Сначала получите телефон + email", "err");
     return;
   }
-  setStatus("Жду коды (это может занять до 90 сек)…", "var(--blue)");
+  setStatus("Жду коды (до 90 сек)…", "wait");
   try {
     const d = await api("wait", {
       activation_id: state.activation_id !== "—" ? state.activation_id : null,
@@ -353,51 +482,58 @@ $("btnWait").onclick = async () => {
     render();
     const parts = [];
     if (d.sms_code) parts.push("SMS: " + d.sms_code);
-    if (d.email_code) parts.push("Email-код: " + d.email_code);
+    if (d.email_code) parts.push("Email: " + d.email_code);
     if (d.email_link) parts.push("Ссылка получена");
-    setStatus(parts.length ? parts.join(" · ") : "Коды не пришли", parts.length ? "var(--green)" : "var(--red)");
+    setStatus(parts.length ? parts.join(" · ") : "Коды не пришли", parts.length ? "ok" : "err");
   } catch (e) {
-    setStatus("Ошибка: " + e.message, "var(--red)");
+    setStatus("Ошибка: " + e.message, "err");
   }
 };
 
 $("btnCopyAll").onclick = () => {
   toggleMenu(false);
-  const lines = fields
-    .filter(f => !f.hide)
-    .map(f => `${f.label}: ${state[f.key] || "—"}`);
+  const lines = [
+    "ФИО ребёнка: " + state.child_fio,
+    "Пол ребёнка: " + state.child_pol,
+    "ДР ученика: " + state.child_bd,
+    "ФИО родителя: " + state.parent_fio,
+    "Пол родителя: " + state.parent_pol,
+    "ДР родителя: " + state.parent_bd,
+    "Город: " + state.locality,
+    "СНИЛС: " + state.snils,
+    "Класс: " + state.grade,
+    "Школа: " + state.school,
+    "Регион: " + state.region,
+    "Адрес: " + state.address,
+    "Телефон: " + state.phone,
+    "Email: " + state.email,
+    "Activation ID: " + state.activation_id,
+    "SMS-код: " + state.sms_code,
+    "Email-код: " + state.email_code,
+    "Email-ссылка: " + state.email_link,
+  ];
   copy(lines.join("\n"), "Всё скопировано");
 };
 
-// FAB
 $("fab").onclick = () => toggleMenu($("menu").hidden);
-$("menu").addEventListener("click", e => { if (e.target.tagName === "BUTTON") toggleMenu(false); });
+$("menu").addEventListener("click", e => { if (e.target.closest("button")) toggleMenu(false); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") toggleMenu(false); });
 document.addEventListener("click", e => {
   if (e.target !== $("fab") && !$("menu").contains(e.target)) toggleMenu(false);
 });
 
-// Login
 $("loginBtn").onclick = () => {
   const p = $("pwd").value.trim();
   if (!p) { $("loginErr").textContent = "Введите пароль"; return; }
   setPass(p);
   $("login").classList.add("hidden");
   $("loginErr").textContent = "";
-  // пробуем сразу сгенерировать
   $("btnGenerate").click();
 };
-$("pwd").addEventListener("keydown", e => {
-  if (e.key === "Enter") $("loginBtn").click();
-});
+$("pwd").addEventListener("keydown", e => { if (e.key === "Enter") $("loginBtn").click(); });
 
-// init
-if (getPass()) {
-  $("login").classList.add("hidden");
-  render();
-} else {
-  render();
-}
+if (getPass()) $("login").classList.add("hidden");
+render();
 </script>
 </body>
 </html>
