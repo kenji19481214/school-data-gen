@@ -1,0 +1,2 @@
+# Vercel Python runtime already has most stdlib.
+# No external packages needed — we use only urllib + json.
