@@ -460,7 +460,13 @@ function avatarClass(v) {
 
 function maskSnils(s) {
   if (!s || s === "—") return "—";
-  return s;
+  // Формат: XXX-XXX-XXX YY → ··· ··· ··· YY (последние 2 цифры контрольной суммы)
+  const m = String(s).match(/(\d{2})\s*$/);
+  if (m) return "··· ··· ··· " + m[1];
+  // fallback: скрыть всё кроме последних 2 символов
+  const t = String(s).replace(/\s+/g, " ").trim();
+  if (t.length <= 2) return t;
+  return "··· ··· ··· " + t.slice(-2);
 }
 
 function flashEl(el) {
@@ -485,8 +491,7 @@ function render() {
         Ребёнок
       </div>
       <div class="rows">
-        <div class="row"><div class="lab">ФИО</div><div>${val("child_fio")}</div></div>
-        <div class="row"><div class="lab">Пол</div><div>${val("child_pol")}</div></div>
+        <div class="row"><div class="lab">Имя и фамилия</div><div>${val("child_fio")}</div></div>
         <div class="row"><div class="lab">Дата рождения</div><div>${val("child_bd")}</div></div>
       </div>
     </div>
@@ -496,16 +501,15 @@ function render() {
         Родитель
       </div>
       <div class="rows">
-        <div class="row"><div class="lab">ФИО</div><div>${val("parent_fio")}</div></div>
-        <div class="row"><div class="lab">Пол</div><div>${val("parent_pol")}</div></div>
+        <div class="row"><div class="lab">Имя и фамилия</div><div>${val("parent_fio")}</div></div>
         <div class="row"><div class="lab">Дата рождения</div><div>${val("parent_bd")}</div></div>
       </div>
     </div>
     <div class="card wide">
       <div class="card-head">Школа</div>
       <div class="school-grid">
+        <div class="item"><div class="lab">Город</div>${val("locality")}</div>
         <div class="item"><div class="lab">Класс</div>${val("grade")}</div>
-        <div class="item"><div class="lab">Населённый пункт</div>${val("locality")}</div>
         <div class="item span"><div class="lab">Образовательное учреждение</div>${val("school")}</div>
         <div class="item span"><div class="lab">Регион</div>${val("region")}</div>
         <div class="item span"><div class="lab">Адрес школы</div>${val("address")}</div>
@@ -624,11 +628,11 @@ $("btnWait").onclick = async () => {
     setStatus("Сначала получите телефон + email", "err");
     return;
   }
-  setStatus("Жду коды (до 90 сек)…", "wait");
+  setStatus("Жду коды (до ~55 сек)…", "wait");
   startProgress(
     "Ожидание SMS и письма…",
-    "Код из SMS и код/ссылка из почты. Можно закрыть вкладку — данные сохранятся только в этой сессии",
-    { determinate: true, maxSec: 90 }
+    "Код из SMS и код/ссылка из почты. Обычно 5–30 с. Если пусто — нажмите ещё раз",
+    { determinate: true, maxSec: 55 }
   );
   try {
     const d = await api("wait", {

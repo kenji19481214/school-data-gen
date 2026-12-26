@@ -198,16 +198,24 @@ def get_phone_number() -> tuple:
     return j["phoneNumber"], j["activationId"]
 
 
-def wait_sms_code(activation_id: str, max_wait: int = 90) -> str | None:
+def wait_sms_code(activation_id: str, max_wait: int = 60) -> str | None:
+    """
+    Поллинг SMS. Интервал 3 с — быстрее ловит код, укладываемся в maxDuration Vercel.
+    """
     base = env("SMS_BASE")
     key = env("SMS_API_KEY")
     start = time.time()
     while time.time() - start < max_wait:
         url = f"{base}?api_key={key}&action=getStatus&id={activation_id}"
-        status = call_text(url)
+        try:
+            status = call_text(url, timeout=12)
+        except Exception:
+            status = ""
         if status.startswith("STATUS_OK:"):
             return status.split(":", 1)[1]
-        time.sleep(4)
+        if status.startswith("STATUS_CANCEL") or status == "NO_ACTIVATION":
+            return None
+        time.sleep(3)
     return None
 
 
@@ -220,12 +228,20 @@ def get_temp_email(mode: str = "code") -> dict:
     return json.loads(r)
 
 
-def wait_email(email: str, timeout_s: int = 90) -> dict:
+def wait_email(email: str, timeout_s: int = 55) -> dict:
+    """
+    Ждёт письмо через mailbot. timeout_s должен быть меньше maxDuration Vercel,
+    чтобы функция успела вернуть ответ, а не оборвалась посередине.
+    """
     base = env("MAIL_BASE")
-    params = urlencode({"email": email, "timeout_s": timeout_s})
+    params = urlencode({
+        "email": email,
+        "timeout_s": timeout_s,
+        "which": "any",
+    })
     url = f"{base}/mail/get?{params}"
     try:
-        r = call_text(url, timeout=timeout_s + 15)
+        r = call_text(url, timeout=timeout_s + 12)
         return json.loads(r)
     except Exception as e:
         return {"ok": False, "error": str(e)}

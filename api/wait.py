@@ -43,7 +43,8 @@ class handler(BaseHTTPRequestHandler):
                 self._send(json_response({"ok": False, "error": "Нужен activation_id или email"}, 400))
                 return
 
-            timeout = int(os.environ.get("WAIT_TIMEOUT", "90"))
+            # На Hobby maxDuration ≈ 60 с. Берём запас, чтобы функция успела ответить.
+            timeout = int(os.environ.get("WAIT_TIMEOUT", "55"))
 
             sms_code = None
             mail_result = None
