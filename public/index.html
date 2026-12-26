@@ -81,17 +81,63 @@ body {
   transition: background .2s, color .2s, border-color .2s;
 }
 .badge.ok { background: #23863633; color: var(--green); border-color: #23863655; }
-.badge.err { background: #f8514922; color: var(--red); border-color: #f8514955; }
-.badge.load { background: #388bfd22; color: var(--blue); border-color: #388bfd55; }
-.badge.copy { background: #a371f722; color: #d2a8ff; border-color: #a371f755; }
+.badge.err { background: #da363333; color: var(--red); border-color: #da363355; }
+.badge.load { background: #1f6feb33; color: #79b8ff; border-color: #1f6feb55; }
+.badge.copy { background: #8957e533; color: #d2a8ff; border-color: #8957e555; }
+
+/* --- Progress --- */
+.progress-wrap {
+  display: none;
+  margin-bottom: 1rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: .85rem 1rem;
+  box-shadow: var(--shadow);
+  animation: cardIn .28s ease both;
+}
+.progress-wrap.active { display: block; }
+.progress-head {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: .75rem; margin-bottom: .55rem; font-size: .88rem;
+}
+.progress-head .label { color: var(--ink); font-weight: 500; }
+.progress-head .timer { color: var(--mute); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.progress-track {
+  height: 6px; border-radius: 999px; background: var(--line);
+  overflow: hidden; position: relative;
+}
+.progress-bar {
+  height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #1f6feb, #58a6ff, #1f6feb);
+  background-size: 200% 100%;
+  width: 30%;
+  transition: width .4s ease;
+}
+.progress-bar.indeterminate {
+  width: 40%;
+  animation: indeterminate 1.4s ease-in-out infinite;
+}
+.progress-bar.determinate { animation: none; }
+@keyframes indeterminate {
+  0%   { transform: translateX(-100%); }
+  50%  { transform: translateX(150%); }
+  100% { transform: translateX(-100%); }
+}
+.progress-hint {
+  margin-top: .45rem;
+  font-size: .78rem;
+  color: var(--mute);
+  line-height: 1.35;
+}
 
 .grid {
-  display: grid; gap: .85rem;
+  display: grid;
   grid-template-columns: 1fr 1fr;
+  gap: .85rem;
 }
-@media (max-width: 640px) {
+@media (max-width: 560px) {
   .grid { grid-template-columns: 1fr; }
-  body { padding: .65rem; padding-bottom: 6rem; }
 }
 
 .card {
@@ -183,11 +229,12 @@ body {
   color: #fff; font-size: 1.7rem; font-weight: 300;
   border: 0; cursor: pointer; z-index: 50;
   box-shadow: 0 6px 20px #1f6feb66;
-  transition: transform .2s;
+  transition: transform .2s, opacity .2s;
   display: grid; place-items: center; line-height: 1;
 }
 #fab:hover { transform: scale(1.05); }
 #fab[aria-expanded=true] { transform: rotate(45deg); }
+#fab:disabled { opacity: .45; pointer-events: none; }
 
 #menu {
   position: fixed; right: 1.1rem; bottom: 5.5rem;
@@ -205,6 +252,7 @@ body {
   background: transparent; color: var(--ink); font: inherit; cursor: pointer;
 }
 #menu button:hover { background: var(--card2); }
+#menu button:disabled { opacity: .4; pointer-events: none; }
 #menu button.primary {
   background: #1f6feb22;
   color: #79b8ff;
@@ -237,6 +285,18 @@ body {
     </div>
     <span class="badge" id="badge">Ожидание</span>
   </div>
+
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-head">
+      <span class="label" id="progressLabel">Загрузка…</span>
+      <span class="timer" id="progressTimer">0 с</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-bar indeterminate" id="progressBar"></div>
+    </div>
+    <div class="progress-hint" id="progressHint"></div>
+  </div>
+
   <div class="grid" id="grid"></div>
   <div class="status-bar">
     <span id="status">Нажмите «Обновить всё»</span>
@@ -268,6 +328,9 @@ let state = {
 };
 
 let statusTimer = null;
+let progressTimer = null;
+let progressStart = 0;
+let busy = false;
 
 function getPass() { return localStorage.getItem(PASS_KEY) || ""; }
 function setPass(p) { localStorage.setItem(PASS_KEY, p); }
@@ -307,13 +370,72 @@ function setStatus(text, mode) {
   if (cls) b.classList.add(cls);
   b.textContent = label;
 
-  // copy badge returns to previous "ready" state after a moment
   if (mode === "copy") {
     statusTimer = setTimeout(() => {
       const hasData = state.child_fio && state.child_fio !== "—";
       setStatus(hasData ? "Профиль сгенерирован" : "Нажмите «Обновить всё»", hasData ? "ok" : "idle");
     }, 1600);
   }
+}
+
+/* ---------- Progress bar ---------- */
+function setBusy(on) {
+  busy = on;
+  $("fab").disabled = on;
+  ["btnGenerate", "btnContact", "btnWait", "btnCopyAll"].forEach(id => {
+    const el = $(id);
+    if (el) el.disabled = on;
+  });
+}
+
+function startProgress(label, hint, opts = {}) {
+  const wrap = $("progressWrap");
+  const bar = $("progressBar");
+  wrap.classList.add("active");
+  $("progressLabel").textContent = label;
+  $("progressHint").textContent = hint || "";
+  progressStart = Date.now();
+  $("progressTimer").textContent = "0 с";
+
+  if (opts.determinate && opts.maxSec) {
+    bar.classList.remove("indeterminate");
+    bar.classList.add("determinate");
+    bar.style.width = "2%";
+  } else {
+    bar.classList.add("indeterminate");
+    bar.classList.remove("determinate");
+    bar.style.width = "";
+  }
+
+  clearInterval(progressTimer);
+  progressTimer = setInterval(() => {
+    const sec = Math.floor((Date.now() - progressStart) / 1000);
+    $("progressTimer").textContent = sec + " с";
+    if (opts.determinate && opts.maxSec) {
+      const pct = Math.min(96, Math.round((sec / opts.maxSec) * 100));
+      bar.style.width = pct + "%";
+      if (sec > 20 && !$("progressHint").dataset.warned) {
+        $("progressHint").textContent = (hint ? hint + " · " : "") + "Холодный старт или долгий ответ сервиса — подождите";
+        $("progressHint").dataset.warned = "1";
+      }
+    } else if (sec >= 15 && !$("progressHint").dataset.warned) {
+      $("progressHint").textContent = (hint ? hint + " · " : "") + "Холодный старт Vercel — может занять до минуты";
+      $("progressHint").dataset.warned = "1";
+    }
+  }, 500);
+  setBusy(true);
+}
+
+function stopProgress() {
+  clearInterval(progressTimer);
+  progressTimer = null;
+  $("progressWrap").classList.remove("active");
+  $("progressHint").textContent = "";
+  delete $("progressHint").dataset.warned;
+  $("progressBar").classList.remove("determinate");
+  $("progressBar").classList.add("indeterminate");
+  $("progressBar").style.width = "";
+  setBusy(false);
 }
 
 function copy(text, msg) {
@@ -326,61 +448,64 @@ function copy(text, msg) {
 
 function genderLetter(v) {
   const s = String(v || "").toLowerCase();
-  if (s.startsWith("м")) return { cls: "m", ch: "М" };
-  if (s.startsWith("ж")) return { cls: "f", ch: "Ж" };
-  return { cls: "n", ch: "?" };
+  if (s.startsWith("м") || s === "male" || s === "m") return "м";
+  if (s.startsWith("ж") || s === "female" || s === "f") return "ж";
+  return "?";
 }
 
-function escapeHtml(s) {
-  return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+function avatarClass(v) {
+  const g = genderLetter(v);
+  return g === "м" ? "m" : g === "ж" ? "f" : "n";
 }
 
 function maskSnils(s) {
   if (!s || s === "—") return "—";
-  const digits = String(s).replace(/\D/g, "");
-  if (digits.length < 4) return s;
-  return "••• ••• •• " + digits.slice(-2);
-}
-
-function val(key, display) {
-  const v = state[key];
-  const empty = !v || v === "—";
-  const shown = display !== undefined ? display : (empty ? "—" : v);
-  return `<span class="val${empty ? " empty" : ""}" data-key="${key}">${escapeHtml(shown)}</span>`;
+  return s;
 }
 
 function flashEl(el) {
-  if (!el) return;
-  el.classList.remove("flash");
-  void el.offsetWidth;
   el.classList.add("flash");
   setTimeout(() => el.classList.remove("flash"), 450);
 }
 
+function val(key, display) {
+  const v = display !== undefined ? display : state[key];
+  const empty = !v || v === "—";
+  return `<span class="val${empty ? " empty" : ""}" data-key="${key}">${empty ? "—" : v}</span>`;
+}
+
 function render() {
-  const gc = genderLetter(state.child_pol);
-  const gp = genderLetter(state.parent_pol);
+  const childG = genderLetter(state.child_pol);
+  const parentG = genderLetter(state.parent_pol);
 
   $("grid").innerHTML = `
     <div class="card">
-      <div class="card-head"><span class="avatar ${gc.cls}">${gc.ch}</span> Ребёнок</div>
+      <div class="card-head">
+        <span class="avatar ${avatarClass(state.child_pol)}">${childG.toUpperCase()}</span>
+        Ребёнок
+      </div>
       <div class="rows">
-        <div class="row"><div class="lab">Имя и фамилия</div><div>${val("child_fio")}</div></div>
+        <div class="row"><div class="lab">ФИО</div><div>${val("child_fio")}</div></div>
+        <div class="row"><div class="lab">Пол</div><div>${val("child_pol")}</div></div>
         <div class="row"><div class="lab">Дата рождения</div><div>${val("child_bd")}</div></div>
       </div>
     </div>
     <div class="card">
-      <div class="card-head"><span class="avatar ${gp.cls}">${gp.ch}</span> Родитель</div>
+      <div class="card-head">
+        <span class="avatar ${avatarClass(state.parent_pol)}">${parentG.toUpperCase()}</span>
+        Родитель
+      </div>
       <div class="rows">
-        <div class="row"><div class="lab">Имя и фамилия</div><div>${val("parent_fio")}</div></div>
+        <div class="row"><div class="lab">ФИО</div><div>${val("parent_fio")}</div></div>
+        <div class="row"><div class="lab">Пол</div><div>${val("parent_pol")}</div></div>
         <div class="row"><div class="lab">Дата рождения</div><div>${val("parent_bd")}</div></div>
       </div>
     </div>
     <div class="card wide">
       <div class="card-head">Школа</div>
       <div class="school-grid">
-        <div class="item"><div class="lab">Город</div>${val("locality")}</div>
         <div class="item"><div class="lab">Класс</div>${val("grade")}</div>
+        <div class="item"><div class="lab">Населённый пункт</div>${val("locality")}</div>
         <div class="item span"><div class="lab">Образовательное учреждение</div>${val("school")}</div>
         <div class="item span"><div class="lab">Регион</div>${val("region")}</div>
         <div class="item span"><div class="lab">Адрес школы</div>${val("address")}</div>
@@ -426,9 +551,20 @@ function toggleMenu(open) {
   $("fab").setAttribute("aria-expanded", open);
 }
 
+function showWarnings(warnings) {
+  if (!warnings || !warnings.length) return;
+  const msg = "Частично: " + warnings.join("; ");
+  setStatus(msg, "err");
+}
+
 $("btnGenerate").onclick = async () => {
+  if (busy) return;
   toggleMenu(false);
   setStatus("Генерирую данные…", "load");
+  startProgress(
+    "Генерация профиля…",
+    "Школа → СНИЛС → ФИО. При холодном старте может занять 30–60 с"
+  );
   try {
     const d = await api("generate");
     Object.assign(state, {
@@ -440,37 +576,60 @@ $("btnGenerate").onclick = async () => {
       sms_code: "—", email_code: "—", email_link: "—",
     });
     render();
-    setStatus("Профиль сгенерирован", "ok");
+    if (d.warnings && d.warnings.length) {
+      showWarnings(d.warnings);
+    } else {
+      setStatus("Профиль сгенерирован", "ok");
+    }
   } catch (e) {
     setStatus("Ошибка: " + e.message, "err");
+  } finally {
+    stopProgress();
   }
 };
 
 $("btnContact").onclick = async () => {
+  if (busy) return;
   toggleMenu(false);
   setStatus("Получаю телефон и email…", "load");
+  startProgress(
+    "Телефон + Email…",
+    "SMS-сервис и временная почта. Обычно 5–20 с"
+  );
   try {
     const d = await api("contact", { mode: "code" });
-    state.phone = d.phone;
-    state.activation_id = d.activation_id;
-    state.email = d.email;
+    state.phone = d.phone || "—";
+    state.activation_id = d.activation_id || "—";
+    state.email = d.email || "—";
     state.sms_code = "—";
     state.email_code = "—";
     state.email_link = "—";
     render();
-    setStatus("Телефон и email получены", "ok");
+    if (d.warnings && d.warnings.length) {
+      showWarnings(d.warnings);
+    } else {
+      setStatus("Телефон и email получены", "ok");
+    }
   } catch (e) {
     setStatus("Ошибка: " + e.message, "err");
+  } finally {
+    stopProgress();
   }
 };
 
 $("btnWait").onclick = async () => {
+  if (busy) return;
   toggleMenu(false);
   if (state.activation_id === "—" && state.email === "—") {
     setStatus("Сначала получите телефон + email", "err");
     return;
   }
   setStatus("Жду коды (до 90 сек)…", "wait");
+  startProgress(
+    "Ожидание SMS и письма…",
+    "Код из SMS и код/ссылка из почты. Можно закрыть вкладку — данные сохранятся только в этой сессии",
+    { determinate: true, maxSec: 90 }
+  );
   try {
     const d = await api("wait", {
       activation_id: state.activation_id !== "—" ? state.activation_id : null,
@@ -487,6 +646,8 @@ $("btnWait").onclick = async () => {
     setStatus(parts.length ? parts.join(" · ") : "Коды не пришли", parts.length ? "ok" : "err");
   } catch (e) {
     setStatus("Ошибка: " + e.message, "err");
+  } finally {
+    stopProgress();
   }
 };
 
@@ -515,7 +676,7 @@ $("btnCopyAll").onclick = () => {
   copy(lines.join("\n"), "Всё скопировано");
 };
 
-$("fab").onclick = () => toggleMenu($("menu").hidden);
+$("fab").onclick = () => { if (!busy) toggleMenu($("menu").hidden); };
 $("menu").addEventListener("click", e => { if (e.target.closest("button")) toggleMenu(false); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") toggleMenu(false); });
 document.addEventListener("click", e => {

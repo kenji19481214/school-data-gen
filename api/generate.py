@@ -1,6 +1,7 @@
 """
 POST /api/generate
 Возвращает основной комплект данных (без телефона и почты).
+Каждый внешний сервис вызывается независимо — частичный успех лучше полного падения.
 """
 
 from http.server import BaseHTTPRequestHandler
@@ -29,15 +30,40 @@ class handler(BaseHTTPRequestHandler):
             self._send(json_response({"ok": False, "error": "Unauthorized"}, 401))
             return
 
-        try:
-            school = get_one_school()
-            snils = get_one_snils()
-            parent, child = get_fio_pair()
+        errors = []
+        school = {}
+        snils = "—"
+        parent = child = None
 
+        # --- School ---
+        try:
+            school = get_one_school() or {}
+        except Exception as e:
+            errors.append(f"школа: {e}")
+
+        # --- SNILS ---
+        try:
+            snils = get_one_snils()
+        except Exception as e:
+            errors.append(f"снилс: {e}")
+            snils = "—"
+
+        # --- FIO ---
+        try:
+            parent, child = get_fio_pair()
+        except Exception as e:
+            errors.append(f"фио: {e}")
+            parent = child = None
+
+        try:
             grade = school.get("class_no") or school.get("grade") or 1
+            try:
+                grade = int(grade)
+            except (TypeError, ValueError):
+                grade = 1
             school_name = school.get("short_name") or school.get("full_name") or "—"
 
-            child_bd = random_child_birthdate(int(grade))
+            child_bd = random_child_birthdate(grade)
             parent_bd = random_parent_birthdate(child_bd)
 
             data = {
@@ -55,9 +81,15 @@ class handler(BaseHTTPRequestHandler):
                 "region": str(school.get("region", "—")),
                 "address": str(school.get("address", "—")),
             }
+            if errors:
+                data["warnings"] = errors
             self._send(json_response(data))
         except Exception as e:
-            self._send(json_response({"ok": False, "error": str(e)}, 500))
+            self._send(json_response({
+                "ok": False,
+                "error": str(e),
+                "warnings": errors,
+            }, 500))
 
     def _send(self, resp: dict):
         self.send_response(resp["statusCode"])
@@ -67,4 +99,4 @@ class handler(BaseHTTPRequestHandler):
         self.wfile.write(resp["body"].encode("utf-8"))
 
     def log_message(self, format, *args):
-        pass  # тише в логах Vercel
+        pass

@@ -1,6 +1,7 @@
 """
 POST /api/contact
 Одной кнопкой: телефон + Activation ID + email.
+Телефон и почта берутся независимо — если один упал, второй всё равно вернётся.
 """
 
 from http.server import BaseHTTPRequestHandler
@@ -29,27 +30,46 @@ class handler(BaseHTTPRequestHandler):
             return
 
         try:
-            # читаем body (можно передать mode=code|link)
             length = int(self.headers.get("Content-Length", 0))
             body = {}
             if length:
                 body = json.loads(self.rfile.read(length))
             mode = body.get("mode", "code")
 
-            phone, act_id = get_phone_number()
-            mail = get_temp_email(mode=mode)
+            errors = []
+            phone = act_id = None
+            mail = {}
 
-            if not mail.get("ok") and "email" not in mail:
-                raise RuntimeError(mail.get("error", "Не удалось создать email"))
+            try:
+                phone, act_id = get_phone_number()
+            except Exception as e:
+                errors.append(f"телефон: {e}")
+
+            try:
+                mail = get_temp_email(mode=mode)
+                if not mail.get("ok") and "email" not in mail:
+                    raise RuntimeError(mail.get("error", "Не удалось создать email"))
+            except Exception as e:
+                errors.append(f"email: {e}")
+                mail = {}
+
+            if not phone and not mail.get("email"):
+                self._send(json_response({
+                    "ok": False,
+                    "error": "; ".join(errors) or "Не удалось получить ни телефон, ни email",
+                }, 500))
+                return
 
             data = {
                 "ok": True,
-                "phone": phone,
-                "activation_id": act_id,
-                "email": mail.get("email"),
+                "phone": phone or "—",
+                "activation_id": act_id or "—",
+                "email": mail.get("email") or "—",
                 "provider": mail.get("provider"),
                 "mode": mode,
             }
+            if errors:
+                data["warnings"] = errors
             self._send(json_response(data))
         except Exception as e:
             self._send(json_response({"ok": False, "error": str(e)}, 500))
