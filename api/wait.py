@@ -2,13 +2,14 @@
 POST /api/wait
 Ждёт SMS-код и письмо (код + ссылку) параллельно.
 Body: { "activation_id": "...", "email": "..." }
-Таймаут берётся из WAIT_TIMEOUT (по умолчанию 90).
+Таймаут из WAIT_TIMEOUT (по умолчанию 50 — запас до maxDuration 60).
 """
 
 from http.server import BaseHTTPRequestHandler
 import json
 import os
 import concurrent.futures
+import time
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -43,8 +44,9 @@ class handler(BaseHTTPRequestHandler):
                 self._send(json_response({"ok": False, "error": "Нужен activation_id или email"}, 400))
                 return
 
-            # На Hobby maxDuration ≈ 60 с. Берём запас, чтобы функция успела ответить.
-            timeout = int(os.environ.get("WAIT_TIMEOUT", "55"))
+            # Hobby maxDuration=60. Оставляем ~8 с на ответ/оверхед.
+            timeout = int(os.environ.get("WAIT_TIMEOUT", "50"))
+            deadline = time.time() + timeout
 
             sms_code = None
             mail_result = None
@@ -52,20 +54,40 @@ class handler(BaseHTTPRequestHandler):
             with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
                 futures = {}
                 if activation_id:
-                    futures["sms"] = pool.submit(wait_sms_code, activation_id, timeout)
+                    futures[pool.submit(wait_sms_code, activation_id, timeout)] = "sms"
                 if email:
-                    futures["mail"] = pool.submit(wait_email, email, timeout)
+                    futures[pool.submit(wait_email, email, timeout)] = "mail"
 
-                for name, fut in futures.items():
-                    try:
-                        result = fut.result(timeout=timeout + 20)
-                        if name == "sms":
-                            sms_code = result
+                # as_completed — забираем что успело, не ждём «хвост» сверх deadline
+                try:
+                    for fut in concurrent.futures.as_completed(futures, timeout=max(1, deadline - time.time())):
+                        name = futures[fut]
+                        try:
+                            result = fut.result(timeout=0)
+                            if name == "sms":
+                                sms_code = result
+                            else:
+                                mail_result = result
+                        except Exception as e:
+                            if name == "mail":
+                                mail_result = {"ok": False, "error": str(e)}
+                except concurrent.futures.TimeoutError:
+                    # Часть ещё крутится — забираем то, что уже готово
+                    for fut, name in futures.items():
+                        if fut.done():
+                            try:
+                                result = fut.result(timeout=0)
+                                if name == "sms" and sms_code is None:
+                                    sms_code = result
+                                elif name == "mail" and mail_result is None:
+                                    mail_result = result
+                            except Exception as e:
+                                if name == "mail" and mail_result is None:
+                                    mail_result = {"ok": False, "error": str(e)}
                         else:
-                            mail_result = result
-                    except Exception as e:
-                        if name == "mail":
-                            mail_result = {"ok": False, "error": str(e)}
+                            fut.cancel()
+                            if name == "mail" and mail_result is None:
+                                mail_result = {"ok": False, "error": "таймаут ожидания письма"}
 
             data = {
                 "ok": True,

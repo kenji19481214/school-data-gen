@@ -336,12 +336,32 @@ function getPass() { return localStorage.getItem(PASS_KEY) || ""; }
 function setPass(p) { localStorage.setItem(PASS_KEY, p); }
 
 async function api(path, body = {}) {
-  const res = await fetch(`/api/${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-Password": getPass() },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json();
+  let res;
+  try {
+    res = await fetch(`/api/${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Password": getPass() },
+      body: JSON.stringify(body),
+    });
+  } catch (e) {
+    throw new Error("Сеть: " + (e.message || "нет ответа"));
+  }
+
+  const raw = await res.text();
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch (_) {
+    // 504/HTML от Vercel при таймауте или холодном старте
+    if (res.status === 504 || /timeout|timed out/i.test(raw)) {
+      throw new Error("Таймаут Vercel (холодный старт). Нажмите ещё раз — обычно со 2-го раза");
+    }
+    if (raw.trimStart().startsWith("<!DOCTYPE") || raw.trimStart().startsWith("<html")) {
+      throw new Error("API вернул HTML вместо JSON (деплой или 404). Обновите страницу");
+    }
+    throw new Error("Невалидный ответ API (HTTP " + res.status + ")");
+  }
+
   if (res.status === 401) {
     localStorage.removeItem(PASS_KEY);
     $("login").classList.remove("hidden");
@@ -628,11 +648,11 @@ $("btnWait").onclick = async () => {
     setStatus("Сначала получите телефон + email", "err");
     return;
   }
-  setStatus("Жду коды (до ~55 сек)…", "wait");
+  setStatus("Жду коды (до ~50 сек)…", "wait");
   startProgress(
     "Ожидание SMS и письма…",
-    "Код из SMS и код/ссылка из почты. Обычно 5–30 с. Если пусто — нажмите ещё раз",
-    { determinate: true, maxSec: 55 }
+    "SMS и письмо параллельно. Если пусто — нажмите «Ждать коды» ещё раз (код уже может лежать у провайдера)",
+    { determinate: true, maxSec: 50 }
   );
   try {
     const d = await api("wait", {
