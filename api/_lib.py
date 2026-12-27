@@ -46,7 +46,7 @@ def _cors_headers() -> dict:
     """
     origin = os.environ.get("ALLOWED_ORIGIN", "").strip()
     h = {
-        "Access-Control-Allow-Headers": "Content-Type, X-Password",
+        "Access-Control-Allow-Headers": "Content-Type, X-Password, X-API-Key",
         "Access-Control-Allow-Methods": "POST, OPTIONS",
     }
     if origin:
@@ -69,23 +69,46 @@ def json_response(data: dict, status: int = 200):
     }
 
 
+def _safe_eq(a: str, b: str) -> bool:
+    try:
+        return secrets.compare_digest(a, b)
+    except Exception:
+        return False
+
+
 def check_password(headers: dict) -> bool:
     """
-    Проверка пароля из заголовка X-Password.
+    Проверка пароля из заголовка X-Password (для HTML-панели).
     Если APP_PASSWORD не задан — доступ закрыт (fail closed).
-    Сравнение через secrets.compare_digest (защита от timing-атак).
     """
     expected = os.environ.get("APP_PASSWORD", "")
     if not expected:
-        return False  # без пароля в env — никого не пускаем
+        return False
     got = headers.get("x-password") or headers.get("X-Password") or ""
     if not got:
         return False
-    # compare_digest требует одинаковой длины строк одного типа
-    try:
-        return secrets.compare_digest(got, expected)
-    except Exception:
+    return _safe_eq(got, expected)
+
+
+def check_api_key(headers: dict) -> bool:
+    """
+    Проверка API-ключа из заголовка X-API-Key (для программного доступа).
+    Ключ задаётся в env API_KEY. Без ключа в env — этот способ закрыт.
+    """
+    expected = os.environ.get("API_KEY", "")
+    if not expected:
         return False
+    got = headers.get("x-api-key") or headers.get("X-API-Key") or ""
+    if not got:
+        return False
+    return _safe_eq(got, expected)
+
+
+def check_auth(headers: dict) -> bool:
+    """
+    Доступ разрешён, если подошёл либо X-Password (UI), либо X-API-Key (API).
+    """
+    return check_password(headers) or check_api_key(headers)
 
 
 def cors_preflight():

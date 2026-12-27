@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _lib import (
-    check_password, cors_preflight, json_response,
+    check_auth, cors_preflight, json_response,
     wait_sms_code, wait_email,
 )
 
@@ -29,8 +29,8 @@ class handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         headers = {k.lower(): v for k, v in self.headers.items()}
-        if not check_password(headers):
-            self._send(json_response({"ok": False, "error": "Unauthorized"}, 401))
+        if not check_auth(headers):
+            self._send(json_response({"ok": False, "error": "Unauthorized", "hint": "Передайте X-API-Key или X-Password"}, 401))
             return
 
         try:
