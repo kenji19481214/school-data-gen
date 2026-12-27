@@ -3,6 +3,12 @@
     "api/wait.py": {
       "maxDuration": 60
     },
+    "api/wait_sms.py": {
+      "maxDuration": 60
+    },
+    "api/wait_email.py": {
+      "maxDuration": 60
+    },
     "api/generate.py": {
       "maxDuration": 60
     },

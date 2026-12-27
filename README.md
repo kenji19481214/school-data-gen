@@ -19,9 +19,11 @@
 ├── public/index.html
 ├── api/
 │   ├── _lib.py
-│   ├── generate.py
-│   ├── contact.py
-│   └── wait.py
+│   ├── generate.py      # профиль + телефон + email (одна пачка)
+│   ├── contact.py       # только телефон + email (опционально)
+│   ├── wait.py          # SMS + email параллельно
+│   ├── wait_sms.py      # только SMS
+│   └── wait_email.py    # только email
 ├── vercel.json
 └── .env.example
 ```
@@ -57,9 +59,11 @@
 
 | Кнопка | Действие |
 |--------|----------|
-| Обновить всё | Основной комплект данных |
-| Телефон + Email | Номер + Activation ID + email |
-| Ждать коды | SMS-код + код/ссылка из письма |
+| Обновить всё | Профиль + телефон + email (одна пачка) |
+| Только телефон + Email | Номер + Activation ID + email (без профиля) |
+| Ждать SMS | Только SMS-код |
+| Ждать Email | Только код/ссылка из письма |
+| Ждать оба кода | SMS + email параллельно |
 | Копировать всё | Всё в буфер |
 
 
@@ -70,13 +74,17 @@
 
 ### POST /api/generate
 
+Первая пачка: профиль (школа, СНИЛС, ФИО) **+ телефон + email** параллельно.
+
+Опционально body: `{ "mode": "code" }` или `"link"` (режим временной почты).
+
 ```bash
 curl -s -X POST https://<your-app>.vercel.app/api/generate \
   -H "Content-Type: application/json" \
   -H "X-API-Key: YOUR_KEY"
 ```
 
-Успех (полный или частичный) — те же поля, что на экране HTML:
+Успех (полный или частичный):
 
 ```json
 {
@@ -85,7 +93,9 @@ curl -s -X POST https://<your-app>.vercel.app/api/generate \
   "services": {
     "school": {"ok": true, "error": null},
     "snils": {"ok": true, "error": null},
-    "fio": {"ok": true, "error": null}
+    "fio": {"ok": true, "error": null},
+    "phone": {"ok": true, "error": null},
+    "email": {"ok": true, "error": null}
   },
   "child_fio": "...",
   "child_pol": "...",
@@ -100,7 +110,12 @@ curl -s -X POST https://<your-app>.vercel.app/api/generate \
   "region": "...",
   "address": "...",
   "snils": "...",
-  "grade": "10"
+  "grade": "10",
+  "phone": "+7900...",
+  "activation_id": "12345678",
+  "email": "user@example.com",
+  "provider": "...",
+  "mode": "code"
 }
 ```
 
@@ -115,4 +130,47 @@ curl -s -X POST https://<your-app>.vercel.app/api/generate \
 }
 ```
 
-Те же заголовки работают для `/api/contact` и `/api/wait`.
+### POST /api/wait-sms
+
+Только SMS. Body: `{ "activation_id": "..." }`
+
+```bash
+curl -s -X POST https://<your-app>.vercel.app/api/wait_sms \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: YOUR_KEY" \
+  -d '{"activation_id":"12345678"}'
+```
+
+```json
+{ "ok": true, "sms_code": "1234", "received": true }
+```
+
+### POST /api/wait-email
+
+Только письмо. Body: `{ "email": "..." }`
+
+```bash
+curl -s -X POST https://<your-app>.vercel.app/api/wait_email \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: YOUR_KEY" \
+  -d '{"email":"user@example.com"}'
+```
+
+```json
+{
+  "ok": true,
+  "mail_ok": true,
+  "email_code": "5678",
+  "email_link": "https://...",
+  "email_subject": "...",
+  "email_from": "..."
+}
+```
+
+### POST /api/wait
+
+SMS + email параллельно (как раньше). Body: `{ "activation_id": "...", "email": "..." }` — можно передать только одно поле.
+
+### POST /api/contact
+
+Только телефон + email (без профиля). Оставлен для совместимости; в новой схеме то же даёт `/api/generate`.

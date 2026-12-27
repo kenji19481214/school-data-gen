@@ -307,8 +307,10 @@ body {
 <div id="menu" hidden>
   <button class="primary" id="btnGenerate"><span class="ico">🔄</span> Обновить всё</button>
   <div class="sep"></div>
-  <button id="btnContact"><span class="ico">📱</span> Телефон + Email</button>
-  <button id="btnWait"><span class="ico">⏳</span> Ждать коды</button>
+  <button id="btnContact"><span class="ico">📱</span> Только телефон + Email</button>
+  <button id="btnWaitSms"><span class="ico">📩</span> Ждать SMS</button>
+  <button id="btnWaitEmail"><span class="ico">✉️</span> Ждать Email</button>
+  <button id="btnWait"><span class="ico">⏳</span> Ждать оба кода</button>
   <div class="sep"></div>
   <button id="btnCopyAll"><span class="ico">📋</span> Копировать всё</button>
 </div>
@@ -589,7 +591,7 @@ $("btnGenerate").onclick = async () => {
   setStatus("Генерирую данные…", "load");
   startProgress(
     "Генерация профиля…",
-    "Школа + СНИЛС + ФИО параллельно. При холодном старте ~30–60 с (один раз)"
+    "Школа + СНИЛС + ФИО + телефон + email параллельно. При холодном старте ~30–60 с (один раз)"
   );
   try {
     const d = await api("generate");
@@ -601,7 +603,9 @@ $("btnGenerate").onclick = async () => {
       olympiad_city_id: d.olympiad_city_id ?? null,
       snils: d.snils, grade: d.grade,
       school: d.school, region: d.region, address: d.address,
-      phone: "—", activation_id: "—", email: "—",
+      phone: d.phone || "—",
+      activation_id: d.activation_id || "—",
+      email: d.email || "—",
       sms_code: "—", email_code: "—", email_link: "—",
     });
     render();
@@ -646,6 +650,60 @@ $("btnContact").onclick = async () => {
   }
 };
 
+$("btnWaitSms").onclick = async () => {
+  if (busy) return;
+  toggleMenu(false);
+  if (state.activation_id === "—") {
+    setStatus("Сначала получите телефон (Обновить всё или Телефон + Email)", "err");
+    return;
+  }
+  setStatus("Жду SMS (до ~50 сек)…", "wait");
+  startProgress(
+    "Ожидание SMS…",
+    "Поллинг SMS-сервиса. Если пусто — нажмите ещё раз (код может уже лежать у провайдера)",
+    { determinate: true, maxSec: 50 }
+  );
+  try {
+    const d = await api("wait_sms", { activation_id: state.activation_id });
+    state.sms_code = d.sms_code || "—";
+    render();
+    setStatus(d.sms_code ? ("SMS: " + d.sms_code) : "SMS-код не пришёл", d.sms_code ? "ok" : "err");
+  } catch (e) {
+    setStatus("Ошибка: " + e.message, "err");
+  } finally {
+    stopProgress();
+  }
+};
+
+$("btnWaitEmail").onclick = async () => {
+  if (busy) return;
+  toggleMenu(false);
+  if (state.email === "—") {
+    setStatus("Сначала получите email (Обновить всё или Телефон + Email)", "err");
+    return;
+  }
+  setStatus("Жду письмо (до ~50 сек)…", "wait");
+  startProgress(
+    "Ожидание письма…",
+    "Ожидание кода/ссылки во временной почте. Если пусто — нажмите ещё раз",
+    { determinate: true, maxSec: 50 }
+  );
+  try {
+    const d = await api("wait_email", { email: state.email });
+    state.email_code = d.email_code || "—";
+    state.email_link = d.email_link || "—";
+    render();
+    const parts = [];
+    if (d.email_code) parts.push("Email: " + d.email_code);
+    if (d.email_link) parts.push("Ссылка получена");
+    setStatus(parts.length ? parts.join(" · ") : "Письмо не пришло", parts.length ? "ok" : "err");
+  } catch (e) {
+    setStatus("Ошибка: " + e.message, "err");
+  } finally {
+    stopProgress();
+  }
+};
+
 $("btnWait").onclick = async () => {
   if (busy) return;
   toggleMenu(false);
@@ -656,7 +714,7 @@ $("btnWait").onclick = async () => {
   setStatus("Жду коды (до ~50 сек)…", "wait");
   startProgress(
     "Ожидание SMS и письма…",
-    "SMS и письмо параллельно. Если пусто — нажмите «Ждать коды» ещё раз (код уже может лежать у провайдера)",
+    "SMS и письмо параллельно. Если пусто — нажмите ещё раз (код уже может лежать у провайдера)",
     { determinate: true, maxSec: 50 }
   );
   try {

@@ -1,6 +1,6 @@
 """
 POST /api/generate
-Основной комплект данных (без телефона и почты).
+Основной комплект данных + телефон + email (всё в одной пачке).
 
 Авторизация: X-Password (UI) или X-API-Key (API).
 
@@ -9,16 +9,22 @@ POST /api/generate
   ok=false — ничего не удалось
   services — статус каждого бэкенда (ok / error)
   warnings — текстовые ошибки по сервисам
+
+Ожидание SMS/email-кодов — отдельные эндпоинты:
+  POST /api/wait-sms   { "activation_id": "..." }
+  POST /api/wait-email { "email": "..." }
 """
 
 from http.server import BaseHTTPRequestHandler
 import concurrent.futures
+import json
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _lib import (
     check_auth, cors_preflight, json_response,
     get_one_school, get_one_snils, get_fio_pair,
+    get_phone_number, get_temp_email,
     random_child_birthdate, random_parent_birthdate,
 )
 
@@ -41,20 +47,36 @@ class handler(BaseHTTPRequestHandler):
             }, 401))
             return
 
+        # mode для временной почты (code / link) — опционально в body
+        mode = "code"
+        try:
+            length = int(self.headers.get("Content-Length", 0))
+            if length:
+                body = json.loads(self.rfile.read(length))
+                mode = body.get("mode", "code") or "code"
+        except Exception:
+            mode = "code"
+
         services = {
             "school": {"ok": False, "error": None},
             "snils": {"ok": False, "error": None},
             "fio": {"ok": False, "error": None},
+            "phone": {"ok": False, "error": None},
+            "email": {"ok": False, "error": None},
         }
         school = {}
         snils = None
         parent = child = None
+        phone = act_id = None
+        mail = {}
         warnings = []
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
             f_school = pool.submit(get_one_school)
             f_snils = pool.submit(get_one_snils)
             f_fio = pool.submit(get_fio_pair)
+            f_phone = pool.submit(get_phone_number)
+            f_mail = pool.submit(get_temp_email, mode)
 
             try:
                 school = f_school.result() or {}
@@ -86,7 +108,29 @@ class handler(BaseHTTPRequestHandler):
                 warnings.append(f"фио: {e}")
                 parent = child = None
 
-        any_ok = services["school"]["ok"] or services["snils"]["ok"] or services["fio"]["ok"]
+            try:
+                phone, act_id = f_phone.result()
+                if not phone:
+                    raise RuntimeError("пустой номер")
+                services["phone"]["ok"] = True
+            except Exception as e:
+                services["phone"]["error"] = str(e)
+                warnings.append(f"телефон: {e}")
+                phone = act_id = None
+
+            try:
+                mail = f_mail.result() or {}
+                if not mail.get("email") and not mail.get("ok"):
+                    raise RuntimeError(mail.get("error", "Не удалось создать email"))
+                if not mail.get("email"):
+                    raise RuntimeError("пустой email")
+                services["email"]["ok"] = True
+            except Exception as e:
+                services["email"]["error"] = str(e)
+                warnings.append(f"email: {e}")
+                mail = {}
+
+        any_ok = any(s["ok"] for s in services.values())
         if not any_ok:
             self._send(json_response({
                 "ok": False,
@@ -139,6 +183,12 @@ class handler(BaseHTTPRequestHandler):
                 "school": str(school_name) if services["school"]["ok"] else "—",
                 "region": str(school.get("region", "—")) if services["school"]["ok"] else "—",
                 "address": str(school.get("address", "—")) if services["school"]["ok"] else "—",
+                # контакт — в той же пачке
+                "phone": phone or "—",
+                "activation_id": act_id or "—",
+                "email": mail.get("email") or "—",
+                "provider": mail.get("provider"),
+                "mode": mode,
             }
             if warnings:
                 data["warnings"] = warnings
