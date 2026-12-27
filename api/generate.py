@@ -1,10 +1,12 @@
 """
 POST /api/generate
 Возвращает основной комплект данных (без телефона и почты).
-Каждый внешний сервис вызывается независимо — частичный успех лучше полного падения.
+Внешние сервисы (школа / СНИЛС / ФИО) вызываются параллельно —
+при холодном старте Render ждём max(трёх), а не сумму.
 """
 
 from http.server import BaseHTTPRequestHandler
+import concurrent.futures
 import json
 import sys
 from pathlib import Path
@@ -35,25 +37,29 @@ class handler(BaseHTTPRequestHandler):
         snils = "—"
         parent = child = None
 
-        # --- School ---
-        try:
-            school = get_one_school() or {}
-        except Exception as e:
-            errors.append(f"школа: {e}")
+        # --- Параллельно будим school / snils / fio ---
+        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+            f_school = pool.submit(get_one_school)
+            f_snils = pool.submit(get_one_snils)
+            f_fio = pool.submit(get_fio_pair)
 
-        # --- SNILS ---
-        try:
-            snils = get_one_snils()
-        except Exception as e:
-            errors.append(f"снилс: {e}")
-            snils = "—"
+            try:
+                school = f_school.result() or {}
+            except Exception as e:
+                errors.append(f"школа: {e}")
+                school = {}
 
-        # --- FIO ---
-        try:
-            parent, child = get_fio_pair()
-        except Exception as e:
-            errors.append(f"фио: {e}")
-            parent = child = None
+            try:
+                snils = f_snils.result()
+            except Exception as e:
+                errors.append(f"снилс: {e}")
+                snils = "—"
+
+            try:
+                parent, child = f_fio.result()
+            except Exception as e:
+                errors.append(f"фио: {e}")
+                parent = child = None
 
         try:
             grade = school.get("class_no") or school.get("grade") or 1
@@ -66,6 +72,9 @@ class handler(BaseHTTPRequestHandler):
             child_bd = random_child_birthdate(grade)
             parent_bd = random_parent_birthdate(child_bd)
 
+            oc_id = school.get("olympiad_city_id")
+            oc_name = school.get("olympiad_city")
+
             data = {
                 "ok": True,
                 "child_fio": child["fio"] if child else "—",
@@ -75,6 +84,8 @@ class handler(BaseHTTPRequestHandler):
                 "parent_pol": parent.get("pol", "—") if parent else "—",
                 "parent_bd": parent_bd.strftime("%d.%m.%Y"),
                 "locality": str(school.get("locality", "—")),
+                "olympiad_city": str(oc_name) if oc_name else "—",
+                "olympiad_city_id": oc_id if oc_id is not None else None,
                 "snils": snils,
                 "grade": str(grade),
                 "school": str(school_name),

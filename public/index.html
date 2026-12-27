@@ -321,7 +321,8 @@ const PASS_KEY = "dg_pass";
 let state = {
   child_fio: "—", child_pol: "—", child_bd: "—",
   parent_fio: "—", parent_pol: "—", parent_bd: "—",
-  locality: "—", snils: "—", grade: "—",
+  locality: "—", olympiad_city: "—", olympiad_city_id: null,
+  snils: "—", grade: "—",
   school: "—", region: "—", address: "—",
   phone: "—", activation_id: "—", email: "—",
   sms_code: "—", email_code: "—", email_link: "—",
@@ -530,6 +531,7 @@ function render() {
       <div class="school-grid">
         <div class="item"><div class="lab">Город</div>${val("locality")}</div>
         <div class="item"><div class="lab">Класс</div>${val("grade")}</div>
+        <div class="item span"><div class="lab">Город (форма 1 / олимпиада)</div>${val("olympiad_city")}</div>
         <div class="item span"><div class="lab">Образовательное учреждение</div>${val("school")}</div>
         <div class="item span"><div class="lab">Регион</div>${val("region")}</div>
         <div class="item span"><div class="lab">Адрес школы</div>${val("address")}</div>
@@ -587,14 +589,17 @@ $("btnGenerate").onclick = async () => {
   setStatus("Генерирую данные…", "load");
   startProgress(
     "Генерация профиля…",
-    "Школа → СНИЛС → ФИО. При холодном старте может занять 30–60 с"
+    "Школа + СНИЛС + ФИО параллельно. При холодном старте ~30–60 с (один раз)"
   );
   try {
     const d = await api("generate");
     Object.assign(state, {
       child_fio: d.child_fio, child_pol: d.child_pol, child_bd: d.child_bd,
       parent_fio: d.parent_fio, parent_pol: d.parent_pol, parent_bd: d.parent_bd,
-      locality: d.locality, snils: d.snils, grade: d.grade,
+      locality: d.locality,
+      olympiad_city: d.olympiad_city || "—",
+      olympiad_city_id: d.olympiad_city_id ?? null,
+      snils: d.snils, grade: d.grade,
       school: d.school, region: d.region, address: d.address,
       phone: "—", activation_id: "—", email: "—",
       sms_code: "—", email_code: "—", email_link: "—",
@@ -685,6 +690,7 @@ $("btnCopyAll").onclick = () => {
     "Пол родителя: " + state.parent_pol,
     "ДР родителя: " + state.parent_bd,
     "Город: " + state.locality,
+    "Город (форма 1): " + state.olympiad_city,
     "СНИЛС: " + state.snils,
     "Класс: " + state.grade,
     "Школа: " + state.school,
