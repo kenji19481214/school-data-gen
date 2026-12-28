@@ -1,18 +1,23 @@
 """
 POST /api/generate
-Основной комплект данных + телефон + email (всё в одной пачке).
+Основной комплект данных + телефон + email.
+
+Сначала параллельно: школа + СНИЛС + ФИО.
+Телефон и email запрашиваются ТОЛЬКО если все три базовых сервиса ok.
+Иначе номер/почта не тратятся.
 
 Авторизация: X-Password (UI) или X-API-Key (API).
 
-Ответ всегда структурированный:
+Ответ:
   ok=true  — есть хотя бы частично полезные данные
   ok=false — ничего не удалось
-  services — статус каждого бэкенда (ok / error)
-  warnings — текстовые ошибки по сервисам
+  services — статус каждого бэкенда
+  contact_skipped — true, если тел/почту не брали из‑за базовых сервисов
+  warnings — текстовые ошибки
 
-Ожидание SMS/email-кодов — отдельные эндпоинты:
-  POST /api/wait-sms   { "activation_id": "..." }
-  POST /api/wait-email { "email": "..." }
+Ожидание кодов:
+  POST /api/wait_sms   { "activation_id": "..." }
+  POST /api/wait_email { "email": "..." }
 """
 
 from http.server import BaseHTTPRequestHandler
@@ -47,7 +52,6 @@ class handler(BaseHTTPRequestHandler):
             }, 401))
             return
 
-        # mode для временной почты (code / link) — опционально в body
         mode = "code"
         try:
             length = int(self.headers.get("Content-Length", 0))
@@ -70,13 +74,13 @@ class handler(BaseHTTPRequestHandler):
         phone = act_id = None
         mail = {}
         warnings = []
+        contact_skipped = False
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
+        # --- 1) Базовые сервисы параллельно ---
+        with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
             f_school = pool.submit(get_one_school)
             f_snils = pool.submit(get_one_snils)
             f_fio = pool.submit(get_fio_pair)
-            f_phone = pool.submit(get_phone_number)
-            f_mail = pool.submit(get_temp_email, mode)
 
             try:
                 school = f_school.result() or {}
@@ -108,27 +112,45 @@ class handler(BaseHTTPRequestHandler):
                 warnings.append(f"фио: {e}")
                 parent = child = None
 
-            try:
-                phone, act_id = f_phone.result()
-                if not phone:
-                    raise RuntimeError("пустой номер")
-                services["phone"]["ok"] = True
-            except Exception as e:
-                services["phone"]["error"] = str(e)
-                warnings.append(f"телефон: {e}")
-                phone = act_id = None
+        base_ok = (
+            services["school"]["ok"]
+            and services["snils"]["ok"]
+            and services["fio"]["ok"]
+        )
 
-            try:
-                mail = f_mail.result() or {}
-                if not mail.get("email") and not mail.get("ok"):
-                    raise RuntimeError(mail.get("error", "Не удалось создать email"))
-                if not mail.get("email"):
-                    raise RuntimeError("пустой email")
-                services["email"]["ok"] = True
-            except Exception as e:
-                services["email"]["error"] = str(e)
-                warnings.append(f"email: {e}")
-                mail = {}
+        # --- 2) Тел + почта только если база полная ---
+        if base_ok:
+            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                f_phone = pool.submit(get_phone_number)
+                f_mail = pool.submit(get_temp_email, mode)
+
+                try:
+                    phone, act_id = f_phone.result()
+                    if not phone:
+                        raise RuntimeError("пустой номер")
+                    services["phone"]["ok"] = True
+                except Exception as e:
+                    services["phone"]["error"] = str(e)
+                    warnings.append(f"телефон: {e}")
+                    phone = act_id = None
+
+                try:
+                    mail = f_mail.result() or {}
+                    if not mail.get("email") and not mail.get("ok"):
+                        raise RuntimeError(mail.get("error", "Не удалось создать email"))
+                    if not mail.get("email"):
+                        raise RuntimeError("пустой email")
+                    services["email"]["ok"] = True
+                except Exception as e:
+                    services["email"]["error"] = str(e)
+                    warnings.append(f"email: {e}")
+                    mail = {}
+        else:
+            contact_skipped = True
+            skip_msg = "телефон и email не запрошены: сначала нужны школа + СНИЛС + ФИО"
+            services["phone"]["error"] = "skipped"
+            services["email"]["error"] = "skipped"
+            warnings.append(skip_msg)
 
         any_ok = any(s["ok"] for s in services.values())
         if not any_ok:
@@ -136,6 +158,7 @@ class handler(BaseHTTPRequestHandler):
                 "ok": False,
                 "error": "Все сервисы недоступны",
                 "services": services,
+                "contact_skipped": contact_skipped,
                 "warnings": warnings,
                 "hint": "Один или несколько бэкендов на Render ещё спят — повторите через 30–60 с",
             }, 503))
@@ -168,6 +191,7 @@ class handler(BaseHTTPRequestHandler):
             data = {
                 "ok": True,
                 "partial": not all(s["ok"] for s in services.values()),
+                "contact_skipped": contact_skipped,
                 "services": services,
                 "child_fio": child_fio,
                 "child_pol": child_pol,
@@ -183,7 +207,6 @@ class handler(BaseHTTPRequestHandler):
                 "school": str(school_name) if services["school"]["ok"] else "—",
                 "region": str(school.get("region", "—")) if services["school"]["ok"] else "—",
                 "address": str(school.get("address", "—")) if services["school"]["ok"] else "—",
-                # контакт — в той же пачке
                 "phone": phone or "—",
                 "activation_id": act_id or "—",
                 "email": mail.get("email") or "—",
@@ -192,12 +215,18 @@ class handler(BaseHTTPRequestHandler):
             }
             if warnings:
                 data["warnings"] = warnings
+            if contact_skipped:
+                data["hint"] = (
+                    "Повторите запрос: школа/СНИЛС/ФИО на Render могли спать. "
+                    "Номер и почта будут выданы только когда все три ok."
+                )
             self._send(json_response(data))
         except Exception as e:
             self._send(json_response({
                 "ok": False,
                 "error": str(e),
                 "services": services,
+                "contact_skipped": contact_skipped,
                 "warnings": warnings,
             }, 500))
 

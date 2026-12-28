@@ -8,6 +8,7 @@ import os
 import random
 import secrets
 import time
+import urllib.error
 import urllib.request
 from datetime import date
 from urllib.parse import quote, urlencode
@@ -255,6 +256,9 @@ def wait_email(email: str, timeout_s: int = 55) -> dict:
     """
     Ждёт письмо через mailbot. timeout_s должен быть меньше maxDuration Vercel,
     чтобы функция успела вернуть ответ, а не оборвалась посередине.
+
+    Mailbot при отсутствии письма отвечает HTTP 404 с JSON:
+      {"ok": false, "email": "...", "count": 0, "error": "письмо не пришло за N с"}
     """
     base = env("MAIL_BASE")
     params = urlencode({
@@ -266,5 +270,26 @@ def wait_email(email: str, timeout_s: int = 55) -> dict:
     try:
         r = call_text(url, timeout=timeout_s + 12)
         return json.loads(r)
+    except urllib.error.HTTPError as e:
+        # 404 = письмо не пришло (штатный ответ mailbot) — читаем тело
+        body = ""
+        try:
+            body = e.read().decode().strip()
+        except Exception:
+            pass
+        if body:
+            try:
+                data = json.loads(body)
+                if isinstance(data, dict):
+                    data.setdefault("ok", False)
+                    if not data.get("error"):
+                        data["error"] = f"письмо не пришло за {timeout_s} с"
+                    return data
+            except Exception:
+                pass
+            return {"ok": False, "error": body or f"HTTP {e.code}"}
+        if e.code == 404:
+            return {"ok": False, "error": f"письмо не пришло за {timeout_s} с", "count": 0}
+        return {"ok": False, "error": f"HTTP Error {e.code}: {e.reason}"}
     except Exception as e:
         return {"ok": False, "error": str(e)}
